@@ -6,11 +6,18 @@ const { sendPushNotification } = require('../notification');
 
 const toProfileResponse = (profile) => profile ? { ...profile, workMode: fromPrismaEnum('workMode', profile.workMode) } : profile;
 
+const formatAadhar = (value) => {
+    const digits = String(value || '').replace(/\D/g, '');
+    if (!digits) return null;
+    return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+};
+
 exports.setOrUpdateUserInfo = async (req, res) => {
     try {
         const {
             CurrentEmpId, FirstName, LastName, DateOfJoining, MobileNo, Email, Designation, Gender,
-            WorkMode, EmploymentType, DOB, EmergencyContactNo, EmergencyContactPersonName, CurrentCity,
+            WorkMode, EmploymentType, DOB, EmergencyContactNo, EmergencyContactPersonName,
+            CurrentCity, Country, State, City, Pincode, FullAddress,
             FathersName, MaritalStatus, SpouseName, PFMember, UANNo, BankAccountNo, IFSCCode,
             NameAsPerAadhar, PANNo, AadharNo, PassportNo, LaptopType, HavingOfficialInUse,
             OfficialLaptopSrNo, LaptopPhoto, OfficialUpgrades, RAM, StorageType, StorageSpace,
@@ -18,16 +25,35 @@ exports.setOrUpdateUserInfo = async (req, res) => {
             skillAndExperience, empId
         } = req.body;
 
+        const existingProfile = empId ? await prisma.employeeProfile.findUnique({ where: { empId } }) : null;
+        if (existingProfile && existingProfile.status === 'Approve' && existingProfile.isEditLocked) {
+            return sendErrorResponse(res, 403, 'Your profile is approved and locked. Please contact Admin to unlock editing access.');
+        }
+
+        const isContract = EmploymentType === 'Contract' || EmploymentType === 'Contractual';
+        const resolvedCity = City || CurrentCity;
+
         const requiredFields = [
             'empId', 'CurrentEmpId', 'FirstName', 'LastName', 'DateOfJoining', 'MobileNo',
             'Designation', 'Gender', 'WorkMode', 'EmploymentType', 'DOB', 'EmergencyContactNo',
-            'EmergencyContactPersonName', 'CurrentCity', 'FathersName', 'MaritalStatus',
-            'PFMember', 'UANNo', 'BankAccountNo', 'IFSCCode', 'NameAsPerAadhar', 'PANNo', 'AadharNo',
+            'EmergencyContactPersonName', 'FathersName', 'MaritalStatus',
+            'PFMember', 'BankAccountNo', 'IFSCCode',
             'LaptopType', 'HavingOfficialInUse', 'RAM', 'StorageType', 'StorageSpace',
             'HighestQualification', 'TotalEXP'
         ];
 
+        if (PFMember === 'Yes') {
+            requiredFields.push('UANNo');
+        }
+
+        if (!isContract) {
+            requiredFields.push('NameAsPerAadhar', 'PANNo', 'AadharNo');
+        }
+
         const missingFields = requiredFields.filter(field => !req.body[field]);
+        if (!resolvedCity) {
+            missingFields.push('City');
+        }
         if (missingFields.length > 0) {
             return sendErrorResponse(res, 400, `All required fields must be provided: ${missingFields.join(', ')}`);
         }
@@ -41,10 +67,14 @@ exports.setOrUpdateUserInfo = async (req, res) => {
         if (EmergencyContactNo === MobileNo) {
             return sendErrorResponse(res, 400, 'Emergency Contact No should not be same as Mobile No');
         }
-        if (PANNo && PANNo.length !== 10) {
+
+        const cleanPAN = PANNo ? String(PANNo).trim().toUpperCase() : '';
+        if (cleanPAN && cleanPAN.length !== 10) {
             return sendErrorResponse(res, 400, 'PAN No must be 10 characters');
         }
-        if (AadharNo && AadharNo.length !== 12) {
+
+        const aadharDigits = AadharNo ? String(AadharNo).replace(/\s+/g, '') : '';
+        if (aadharDigits && !/^\d{12}$/.test(aadharDigits)) {
             return sendErrorResponse(res, 400, 'Aadhar No must be 12 digits');
         }
 
@@ -62,17 +92,22 @@ exports.setOrUpdateUserInfo = async (req, res) => {
             dob: toDate(DOB),
             emergencyContactNo: EmergencyContactNo,
             emergencyContactPersonName: EmergencyContactPersonName,
-            currentCity: CurrentCity,
+            currentCity: resolvedCity,
+            country: Country || null,
+            state: State || null,
+            city: resolvedCity || null,
+            pincode: Pincode ? String(Pincode).trim() : null,
+            fullAddress: FullAddress ? String(FullAddress).trim() : null,
             fathersName: FathersName,
             maritalStatus: MaritalStatus,
             spouseName: SpouseName || null,
             pfMember: PFMember,
-            uanNo: UANNo,
+            uanNo: PFMember === 'Yes' ? (UANNo ? String(UANNo).trim() : null) : null,
             bankAccountNo: BankAccountNo,
             ifscCode: IFSCCode,
-            nameAsPerAadhar: NameAsPerAadhar,
-            panNo: PANNo,
-            aadharNo: AadharNo,
+            nameAsPerAadhar: NameAsPerAadhar ? String(NameAsPerAadhar).trim() : null,
+            panNo: cleanPAN || null,
+            aadharNo: aadharDigits ? formatAadhar(aadharDigits) : null,
             passportNo: PassportNo || null,
             laptopType: LaptopType,
             havingOfficialInUse: HavingOfficialInUse,
@@ -88,8 +123,6 @@ exports.setOrUpdateUserInfo = async (req, res) => {
             totalExp: TotalEXP
         };
 
-        const existingProfile = await prisma.employeeProfile.findUnique({ where: { empId } });
-
         let profile;
         if (existingProfile) {
             await prisma.employeeSkill.deleteMany({ where: { employeeProfileId: existingProfile.id } });
@@ -97,6 +130,8 @@ exports.setOrUpdateUserInfo = async (req, res) => {
                 where: { empId },
                 data: {
                     ...data,
+                    status: 'Pending',
+                    isEditLocked: false,
                     skills: { create: (skillAndExperience || []).map(s => ({ skill: s.skill, experience: String(s.experience) })) }
                 },
                 include: { skills: true }
@@ -109,6 +144,7 @@ exports.setOrUpdateUserInfo = async (req, res) => {
                     empId,
                     ...data,
                     status: 'Pending',
+                    isEditLocked: false,
                     skills: { create: (skillAndExperience || []).map(s => ({ skill: s.skill, experience: String(s.experience) })) }
                 },
                 include: { skills: true }
@@ -167,7 +203,10 @@ exports.updateUserInfoStatus = async (req, res) => {
 
         const userInfoData = await prisma.employeeProfile.update({
             where: { empId },
-            data: { status },
+            data: {
+                status,
+                isEditLocked: status === 'Approve'
+            },
             include: { skills: true }
         });
 
@@ -177,6 +216,37 @@ exports.updateUserInfoStatus = async (req, res) => {
         return sendSuccessResponse(res, 200, "User information status updated successfully", toProfileResponse(userInfoData));
 
     } catch (err) {
+        sendErrorResponse(res, 500, "Something went wrong", err);
+    }
+};
+
+exports.toggleEditLock = async (req, res) => {
+    try {
+        const { empId, isEditLocked } = req.body;
+
+        if (!empId || typeof isEditLocked !== 'boolean') {
+            return sendErrorResponse(res, 400, "Employee ID and isEditLocked boolean are required");
+        }
+
+        const existing = await prisma.employeeProfile.findUnique({ where: { empId } });
+        if (!existing) {
+            return sendErrorResponse(res, 404, "User information not found");
+        }
+
+        const updated = await prisma.employeeProfile.update({
+            where: { empId },
+            data: { isEditLocked },
+            include: { skills: true }
+        });
+
+        const msg = isEditLocked
+            ? "Your profile editing access has been locked by Admin."
+            : "Your profile editing access has been unlocked by Admin. You can now update your details.";
+        sendPushNotification(empId, "Profile Edit Access", msg);
+
+        return sendSuccessResponse(res, 200, `Edit access ${isEditLocked ? 'locked' : 'unlocked'} successfully`, toProfileResponse(updated));
+    } catch (err) {
+        console.error('toggleEditLock error:', err);
         sendErrorResponse(res, 500, "Something went wrong", err);
     }
 };

@@ -73,7 +73,7 @@ app.use('/api/asset/import', mysqlAuthenticateToken, mysqlAssetImportRoutes);
 app.use('/api/asset/documents', mysqlAuthenticateToken, mysqlAssetDocumentRoutes);
 app.use('/api/employee-documents', mysqlAuthenticateToken, mysqlEmployeeDocumentRoutes);
 app.use('/asset-uploads', express.static(path.join(__dirname, 'asset', 'uploads', 'documents')));
-app.use('/emp-documents', express.static(path.join(__dirname, 'uploads', 'employee-documents')));
+app.use('/emp-documents', express.static(path.join(__dirname, 'asset', 'uploads', 'employee-documents')));
 
 app.get('/api/@me', mysqlAuthenticateToken, (req, res) => {
     return sendSuccessResponse(res, 200, "authorize user")

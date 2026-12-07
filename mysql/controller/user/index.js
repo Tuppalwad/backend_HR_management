@@ -5,28 +5,60 @@ const { genbcryptPass, sendErrorResponse, sendSuccessResponse } = require('../..
 const { sendEmail } = require('../../../utils/emailService');
 const empHTMLText = require('../../../utils/htmlText/empHtmlText');
 
-// Generate a unique employee ID
-const generateEmpId = () => {
-    return 'EMP' + Math.floor(1000 + Math.random() * 9000).toString();
+// Generate next sequential employee ID (EMP0001, EMP0002, ...)
+const generateSequentialEmpId = async () => {
+    const users = await prisma.user.findMany({ select: { empId: true } });
+    let maxNum = 0;
+    for (const u of users) {
+        const match = /^EMP(\d+)$/i.exec(u.empId || '');
+        if (match) {
+            const num = parseInt(match[1], 10);
+            if (!Number.isNaN(num) && num > maxNum) {
+                maxNum = num;
+            }
+        }
+    }
+    let nextNum = maxNum + 1;
+    let candidate = `EMP${String(nextNum).padStart(4, '0')}`;
+    while (await prisma.user.findUnique({ where: { empId: candidate } })) {
+        nextNum += 1;
+        candidate = `EMP${String(nextNum).padStart(4, '0')}`;
+    }
+    return candidate;
 };
 
 const toUserResponse = (user) => user ? { ...user, worktype: fromPrismaEnum('workType', user.worktype) } : user;
 
+exports.getNextEmpId = async (req, res) => {
+    try {
+        const empId = await generateSequentialEmpId();
+        return sendSuccessResponse(res, 200, 'Next Employee ID generated', { empId });
+    } catch (error) {
+        console.log(error);
+        return sendErrorResponse(res, 500, "Something went wrong", error);
+    }
+};
+
 exports.addUser = async (req, res) => {
-    const { firstName, lastName, email, gender, role, worktype, mobile, shift, status, dateofjoining, employeeType, currentEmpId } = req.body;
+    const { empId: requestedEmpId, firstName, lastName, email, gender, role, worktype, mobile, shift, status, dateofjoining, employeeType, currentEmpId } = req.body;
     try {
         if (!firstName || !lastName || !email || !gender || !role || !worktype || !mobile || !status || !currentEmpId) {
             return sendErrorResponse(res, 401, "All fields are required");
         }
 
         const mobileStr = mobile.toString();
+        const manualEmpId = requestedEmpId ? String(requestedEmpId).trim() : '';
 
-        const [checkEmail, checkMobile, checkCurrentEmpId] = await Promise.all([
+        const [checkEmail, checkMobile, checkCurrentEmpId, checkEmpId] = await Promise.all([
             prisma.user.findUnique({ where: { email } }),
             prisma.user.findUnique({ where: { mobile: mobileStr } }),
-            prisma.user.findUnique({ where: { currentEmpId } })
+            prisma.user.findUnique({ where: { currentEmpId } }),
+            manualEmpId ? prisma.user.findUnique({ where: { empId: manualEmpId } }) : Promise.resolve(null)
         ]);
 
+        if (checkEmpId) {
+            return sendErrorResponse(res, 401, "An account with this Employee ID already exists");
+        }
         if (checkEmail) {
             return sendErrorResponse(res, 401, "An account with this email already exists");
         }
@@ -38,7 +70,7 @@ exports.addUser = async (req, res) => {
         }
 
         const hashedPassword = await genbcryptPass(mobileStr);
-        const empId = generateEmpId();
+        const empId = manualEmpId || await generateSequentialEmpId();
 
         await prisma.user.create({
             data: {
@@ -75,7 +107,7 @@ exports.addUser = async (req, res) => {
 exports.editUser = async (req, res) => {
     // The original also accepted a Mongo _id as an alternate lookup key. empId is the primary
     // key here and the only identifier that still makes sense, so lookup is by empId only.
-    const { empId, firstName, lastName, email, gender, role, mobile, shift, status, dateofjoining, worktype, employeeType, currentEmpId } = req.body;
+    const { empId, firstName, lastName, email, gender, role, mobile, shift, status, dateofjoining, dateOfJoining, worktype, employeeType, currentEmpId } = req.body;
 
     try {
         const user = await prisma.user.findUnique({ where: { empId } });
@@ -84,6 +116,16 @@ exports.editUser = async (req, res) => {
         }
 
         const mobileStr = mobile != null ? mobile.toString() : null;
+        let nextStatus = user.status;
+        if (status !== undefined && status !== null && status !== '') {
+            if (typeof status === 'boolean') {
+                nextStatus = status;
+            } else {
+                const normalizedStatus = String(status).toLowerCase();
+                nextStatus = normalizedStatus === 'active' || normalizedStatus === 'true';
+            }
+        }
+        const joiningDateInput = dateofjoining || dateOfJoining;
 
         const updated = await prisma.user.update({
             where: { empId },
@@ -97,14 +139,18 @@ exports.editUser = async (req, res) => {
                 mobile: mobileStr || user.mobile,
                 currentEmpId: currentEmpId || user.currentEmpId,
                 shift: shift || user.shift,
-                status: status !== undefined ? (status.toLowerCase() == 'active') : user.status,
-                dateOfJoining: dateofjoining ? toDate(dateofjoining) : user.dateOfJoining,
-                employeeType: employeeType || user.employeeType
+                status: nextStatus,
+                dateOfJoining: joiningDateInput ? toDate(joiningDateInput) : user.dateOfJoining,
+                employeeType: employeeType !== undefined ? (employeeType || null) : user.employeeType
             }
         });
 
-        const { subject, text } = await empHTMLText(`${firstName || user.firstName} ${lastName || user.lastName}`, empId, mobileStr || user.mobile);
-        await sendEmail(updated.email, subject, text);
+        try {
+            const { subject, html } = await empHTMLText(`${firstName || user.firstName} ${lastName || user.lastName}`, empId, mobileStr || user.mobile);
+            await sendEmail([updated.email], subject, html);
+        } catch (mailError) {
+            console.error('Error sending user update email:', mailError);
+        }
 
         return sendSuccessResponse(res, 200, 'User updated successfully');
     } catch (error) {
@@ -148,7 +194,12 @@ exports.getUser = async (req, res) => {
 
 exports.getAllUsers = async (req, res) => {
     try {
-        const users = await prisma.user.findMany();
+        const users = await prisma.user.findMany({
+            orderBy: [
+                { dateOfJoining: 'desc' },
+                { createdAt: 'desc' }
+            ]
+        });
         return sendSuccessResponse(res, 200, 'Users retrieved successfully', users.map(toUserResponse));
     } catch (error) {
         console.log(error);

@@ -211,6 +211,8 @@ enum WorkMode {
 
 enum EmploymentType {
   Permanent
+  Temporary
+  Contract
   Contractual
 }
 
@@ -257,17 +259,22 @@ model EmployeeProfile {
   dob                        DateTime       @map("dob") @db.Date
   emergencyContactNo         String         @map("emergency_contact_no")
   emergencyContactPersonName String         @map("emergency_contact_person_name")
-  currentCity                String         @map("current_city")
+  currentCity                String?        @map("current_city")
+  country                    String?        @map("country")
+  state                      String?        @map("state")
+  city                       String?        @map("city")
+  pincode                    String?        @map("pincode")
+  fullAddress                String?        @map("full_address") @db.Text
   fathersName                String         @map("fathers_name")
   maritalStatus              MaritalStatus  @map("marital_status")
   spouseName                 String?        @map("spouse_name")
   pfMember                   YesNo          @map("pf_member")
-  uanNo                      String         @map("uan_no")
+  uanNo                      String?        @map("uan_no")
   bankAccountNo              String         @map("bank_account_no")
   ifscCode                   String         @map("ifsc_code")
-  nameAsPerAadhar            String         @map("name_as_per_aadhar")
-  panNo                      String         @map("pan_no")
-  aadharNo                   String         @map("aadhar_no")
+  nameAsPerAadhar            String?        @map("name_as_per_aadhar")
+  panNo                      String?        @map("pan_no")
+  aadharNo                   String?        @map("aadhar_no")
   passportNo                 String?        @map("passport_no")
   laptopType                 LaptopType     @map("laptop_type")
   havingOfficialInUse        YesNo          @map("having_official_in_use")
@@ -282,6 +289,7 @@ model EmployeeProfile {
   additionalCourses          String?        @map("additional_courses") @db.Text
   totalExp                   String         @map("total_exp")
   status                     ProfileStatus
+  isEditLocked               Boolean        @default(false) @map("is_edit_locked")
   legacyMongoId              String?        @unique @map("legacy_mongo_id")
   createdAt                  DateTime       @default(now()) @map("created_at")
   updatedAt                  DateTime       @updatedAt @map("updated_at")

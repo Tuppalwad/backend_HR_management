@@ -1,7 +1,8 @@
 const express = require("express");
-const { addUser, editUser, deleteUser, getUser, getAllUsers, closeAccount } = require("../controller/user");
+const { addUser, editUser, deleteUser, getUser, getAllUsers, closeAccount, getNextEmpId } = require("../controller/user");
 const router = express.Router();
 
+router.get('/nextempid', getNextEmpId);
 router.post('/adduser', addUser);
 router.put('/edituser', editUser);
 router.delete('/deleteuser', deleteUser);

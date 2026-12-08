@@ -1,6 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-const { uploadEmployeeDocument, getEmployeeDocuments, deleteEmployeeDocument } = require('../controller/employeeDocument');
+const { uploadEmployeeDocument, getEmployeeDocuments, deleteEmployeeDocument, getEmployeeDocumentFile } = require('../controller/employeeDocument');
 const { sendErrorResponse } = require('../../utils/common');
 
 // memoryStorage, not diskStorage: the controller needs req.body.empId/docType to name the file
@@ -25,6 +25,7 @@ router.post('/upload', (req, res, next) => {
     });
 }, uploadEmployeeDocument);
 
+router.get('/file/:empId/:filename', getEmployeeDocumentFile);
 router.get('/:empId', getEmployeeDocuments);
 router.delete('/', deleteEmployeeDocument);
 

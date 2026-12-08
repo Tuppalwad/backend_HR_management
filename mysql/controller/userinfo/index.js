@@ -137,6 +137,21 @@ exports.setOrUpdateUserInfo = async (req, res) => {
                 include: { skills: true }
             });
 
+            try {
+                const fullName = `${FirstName} ${LastName}`.trim();
+                await prisma.adminNotification.create({
+                    data: {
+                        empId,
+                        empName: fullName,
+                        title: 'Employee Details Updated',
+                        message: `${fullName} (${empId}) has updated and submitted their employee details.`,
+                        type: 'PROFILE_SUBMITTED',
+                    }
+                });
+            } catch (notifErr) {
+                console.error('Failed to create admin notification:', notifErr);
+            }
+
             return sendSuccessResponse(res, 200, "User information updated successfully", toProfileResponse(profile));
         } else {
             profile = await prisma.employeeProfile.create({
@@ -149,6 +164,21 @@ exports.setOrUpdateUserInfo = async (req, res) => {
                 },
                 include: { skills: true }
             });
+
+            try {
+                const fullName = `${FirstName} ${LastName}`.trim();
+                await prisma.adminNotification.create({
+                    data: {
+                        empId,
+                        empName: fullName,
+                        title: 'Employee Details Submitted',
+                        message: `${fullName} (${empId}) has completed and submitted their employee details.`,
+                        type: 'PROFILE_SUBMITTED',
+                    }
+                });
+            } catch (notifErr) {
+                console.error('Failed to create admin notification:', notifErr);
+            }
 
             return sendSuccessResponse(res, 200, "User information added successfully", toProfileResponse(profile));
         }

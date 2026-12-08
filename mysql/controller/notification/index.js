@@ -121,3 +121,36 @@ exports.sendAttendanceReminder = async () => {
     console.error("Error in sendAttendanceReminder:", error);
   }
 };
+
+exports.getAdminNotifications = async (req, res) => {
+  try {
+    const notifications = await prisma.adminNotification.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return sendSuccessResponse(res, 200, 'Admin notifications retrieved successfully', notifications);
+  } catch (error) {
+    console.error('getAdminNotifications error:', error);
+    return sendErrorResponse(res, 500, 'Internal Server Error');
+  }
+};
+
+exports.deleteAdminNotification = async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) {
+      return sendErrorResponse(res, 400, 'Valid notification id is required');
+    }
+
+    const existing = await prisma.adminNotification.findUnique({ where: { id } });
+    if (!existing) {
+      return sendErrorResponse(res, 404, 'Notification not found');
+    }
+
+    await prisma.adminNotification.delete({ where: { id } });
+    return sendSuccessResponse(res, 200, 'Notification deleted successfully');
+  } catch (error) {
+    console.error('deleteAdminNotification error:', error);
+    return sendErrorResponse(res, 500, 'Internal Server Error');
+  }
+};

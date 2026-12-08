@@ -690,3 +690,16 @@ model AssetDocument {
 
   @@map("asset_documents")
 }
+
+model AdminNotification {
+  id        Int      @id @default(autoincrement())
+  empId     String   @map("emp_id")
+  empName   String   @map("emp_name")
+  title     String
+  message   String   @db.Text
+  type      String   @default("PROFILE_SUBMITTED")
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("admin_notifications")
+}

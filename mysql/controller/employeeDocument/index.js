@@ -128,3 +128,36 @@ exports.deleteEmployeeDocument = async (req, res) => {
         return sendErrorResponse(res, 500, 'Something went wrong', error);
     }
 };
+
+exports.getEmployeeDocumentFile = async (req, res) => {
+    try {
+        const safeEmpId = path.basename(req.params.empId || '');
+        const safeFilename = path.basename(req.params.filename || '');
+
+        if (!safeEmpId || !safeFilename) {
+            return sendErrorResponse(res, 400, 'empId and filename are required');
+        }
+
+        const filePath = path.join(UPLOAD_ROOT, safeEmpId, safeFilename);
+        if (!fs.existsSync(filePath)) {
+            return sendErrorResponse(res, 404, 'Document file not found');
+        }
+
+        const ext = path.extname(safeFilename).toLowerCase();
+        const mimeMap = {
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.webp': 'image/webp',
+            '.pdf': 'application/pdf',
+        };
+        if (mimeMap[ext]) {
+            res.setHeader('Content-Type', mimeMap[ext]);
+        }
+        res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+        return res.sendFile(filePath);
+    } catch (error) {
+        console.log(error);
+        return sendErrorResponse(res, 500, 'Something went wrong', error);
+    }
+};

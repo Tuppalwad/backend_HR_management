@@ -65,6 +65,7 @@ enum Gender {
 enum WorkType {
   WFO
   WFH
+  Hybrid
   Client_Location @map("Client Location")
 }
 

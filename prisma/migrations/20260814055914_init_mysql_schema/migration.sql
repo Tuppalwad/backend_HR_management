@@ -7,7 +7,7 @@ CREATE TABLE `users` (
     `current_emp_id` VARCHAR(191) NOT NULL,
     `gender` ENUM('MALE', 'FEMALE') NOT NULL,
     `role` VARCHAR(191) NOT NULL,
-    `worktype` ENUM('WFO', 'WFH', 'Client Location') NOT NULL,
+    `worktype` ENUM('WFO', 'WFH','Hybrid','Client Location') NOT NULL,
     `shift` VARCHAR(191) NULL,
     `mobile` VARCHAR(191) NOT NULL,
     `password` VARCHAR(191) NOT NULL,

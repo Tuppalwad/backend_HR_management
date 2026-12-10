@@ -9,10 +9,10 @@
 // a response-shape break for anything comparing this API's output against the Mongo-backed one.
 
 const maps = {
-    workType: { 'WFO': 'WFO', 'WFH': 'WFH', 'Client Location': 'Client_Location' },
+    workType: { 'WFO': 'WFO', 'WFH': 'WFH', 'Client Location': 'Client_Location', 'Hybrid': 'Hybrid' },
     workMode: {
         'Remote': 'Remote', 'On-site': 'On_site', 'Hybrid': 'Hybrid',
-        'WFH': 'WFH', 'Work From Home': 'Work_From_Home', 'WFO': 'WFO'
+        'WFH': 'WFH', 'Work From Home': 'Work_From_Home', 'WFO': 'WFO',
     },
     leaveType: {
         'Sick Leave': 'Sick_Leave', 'Casual Leave': 'Casual_Leave', 'Paid Leave': 'Paid_Leave',

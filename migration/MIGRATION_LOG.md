@@ -115,7 +115,7 @@ works) — not duplicated here, that comment block is the source of truth going 
    - `ENGINE=InnoDB`, `TABLE_COLLATION=utf8mb4_unicode_ci` confirmed on spot-checked tables.
    - The trickiest mapping in the schema — enum values containing spaces, e.g.
      `WorkType.Client_Location @map("Client Location")` — rendered correctly as
-     `enum('WFO','WFH','Client Location')` in the real column definition.
+     `enum('WFO','WFH','Hybrid','Client Location')` in the real column definition.
    - The polymorphic `asset_component_checks` table has exactly the intended shape: nullable
      `assignment_history_id`/`maintenance_history_id`, required `phase` enum.
    - Queried `information_schema` for every actual foreign key constraint: **11 exist, all

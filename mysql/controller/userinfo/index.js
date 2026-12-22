@@ -33,8 +33,14 @@ exports.setOrUpdateUserInfo = async (req, res) => {
         const isContract = EmploymentType === 'Contract' || EmploymentType === 'Contractual';
         const resolvedCity = City || CurrentCity;
 
+        let resolvedCurrentEmpId = CurrentEmpId;
+        if (!resolvedCurrentEmpId && empId) {
+            const userRecord = await prisma.user.findUnique({ where: { empId }, select: { currentEmpId: true } });
+            resolvedCurrentEmpId = userRecord?.currentEmpId || empId;
+        }
+
         const requiredFields = [
-            'empId', 'CurrentEmpId', 'FirstName', 'LastName', 'DateOfJoining', 'MobileNo',
+            'empId', 'FirstName', 'LastName', 'DateOfJoining', 'MobileNo',
             'Designation', 'Gender', 'WorkMode', 'EmploymentType', 'DOB', 'EmergencyContactNo',
             'EmergencyContactPersonName', 'FathersName', 'MaritalStatus',
             'PFMember', 'BankAccountNo', 'IFSCCode',
@@ -79,7 +85,7 @@ exports.setOrUpdateUserInfo = async (req, res) => {
         }
 
         const data = {
-            currentEmpId: CurrentEmpId,
+            currentEmpId: resolvedCurrentEmpId,
             firstName: FirstName,
             lastName: LastName,
             dateOfJoining: toDate(DateOfJoining),
@@ -144,7 +150,7 @@ exports.setOrUpdateUserInfo = async (req, res) => {
                         empId,
                         empName: fullName,
                         title: 'Employee Details Updated',
-                        message: `${fullName} (${empId}) has updated and submitted their employee details.`,
+                        message: `${fullName} (${resolvedCurrentEmpId}) has updated and submitted their employee details.`,
                         type: 'PROFILE_SUBMITTED',
                     }
                 });
@@ -172,7 +178,7 @@ exports.setOrUpdateUserInfo = async (req, res) => {
                         empId,
                         empName: fullName,
                         title: 'Employee Details Submitted',
-                        message: `${fullName} (${empId}) has completed and submitted their employee details.`,
+                        message: `${fullName} (${resolvedCurrentEmpId}) has completed and submitted their employee details.`,
                         type: 'PROFILE_SUBMITTED',
                     }
                 });
